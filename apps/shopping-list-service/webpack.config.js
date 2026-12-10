@@ -21,7 +21,15 @@ module.exports = {
       compiler: 'tsc',
       main: './src/main.ts',
       tsConfig: './tsconfig.app.json',
-      assets: ['./src/assets'],
+      assets: [
+        './src/assets',
+        // ADR 0015: o startup lê estas migrações do dist (`dist/.../migrations`).
+        {
+          input: './src/infrastructure/persistence/drizzle/migrations',
+          glob: '**/*',
+          output: 'migrations',
+        },
+      ],
       optimization: false,
       outputHashing: 'none',
       generatePackageJson: true,

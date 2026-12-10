@@ -93,7 +93,7 @@ do Postgres):
 ```bash
 npm run docker:up                                # Postgres + RabbitMQ (cria o banco shopping_list)
 npx nx run shopping-list-service:db:generate     # drizzle-kit generate (SQL versionado)
-npx nx run shopping-list-service:db:migrate      # drizzle-kit migrate (aplica no shopping_list)
+npx nx run shopping-list-service:db:migrate      # drizzle-kit migrate (aplica no shopping_list; o serviço também migra ao subir, ver "Migrações")
 ```
 
 ### Backend (`apps/price-history-service`)
@@ -128,7 +128,7 @@ Os **testes de integração**, o **consumidor RabbitMQ** e a **migração** exig
 ```bash
 npm run docker:up                                # Postgres + RabbitMQ (cria o banco price_history)
 npx nx run price-history-service:db:generate     # drizzle-kit generate (SQL versionado)
-npx nx run price-history-service:db:migrate      # drizzle-kit migrate (aplica no price_history)
+npx nx run price-history-service:db:migrate      # drizzle-kit migrate (aplica no price_history; o serviço também migra ao subir, ver "Migrações")
 ```
 
 ### Testes e2e (Playwright)
@@ -169,6 +169,21 @@ npm run docker:down         # derruba os containers
 npm run auth:keys           # gera o par RS256 e grava AUTH_JWT_*_B64 no .env local
 npm run auth:seed           # aplica migrações e semeia o usuário inicial no banco auth
 ```
+
+### Migrações e deploy
+
+Desde a ADR 0015, `auth-service`, `shopping-list-service` e `price-history-service`
+aplicam as migrações pendentes do **próprio banco** antes de abrir a porta HTTP:
+
+- Várias instâncias subindo juntas se serializam por `pg_advisory_lock`; só uma migra.
+- Se a migração falhar, o processo encerra com código 1 e não sobe (fail fast).
+- Nos logs do Render, procure `Falha ao iniciar o <serviço>` para a causa.
+- Para conferir após um deploy: a rota de leitura responde 200 (não 500), e o
+  banco tem as migrações em `drizzle.__drizzle_migrations`.
+- `db:migrate` continua existindo para desenvolvimento e para o `seed` do auth.
+  O controle de migrações é o mesmo, então os dois caminhos não se repetem.
+- Os testes de `run-migrations.integration.spec.ts` criam um schema temporário
+  (`mig_test_*`) e o removem; não tocam nas tabelas do banco de dev.
 
 ### Problemas conhecidos
 
