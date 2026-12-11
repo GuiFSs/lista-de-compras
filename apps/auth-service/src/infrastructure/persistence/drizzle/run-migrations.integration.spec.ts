@@ -155,4 +155,25 @@ describe('runMigrations (Postgres real)', () => {
     expect(await appliedMigrationCount()).toBe(1);
     expect(await tableExists(PENDING_TABLE)).toBe(true);
   });
+
+  // Banco legado (produção): tabela users já existe sem __drizzle_migrations.
+  it('faz baseline da 0000 em banco legado sem __drizzle_migrations e não falha', async () => {
+    const legacySql = readFileSync(
+      join(MIGRATIONS_DIR, '0000_spotty_valeria_richards.sql'),
+      'utf8',
+    ).replaceAll('--> statement-breakpoint', '');
+    const client = new Client({ connectionString: urlForSchema });
+    await client.connect();
+    try {
+      await client.query(legacySql);
+    } finally {
+      await client.end();
+    }
+
+    await expect(
+      runMigrations(urlForSchema, MIGRATIONS_DIR, { migrationsSchema: schema }),
+    ).resolves.toBeUndefined();
+
+    expect(await appliedMigrationCount()).toBe(1);
+  });
 });

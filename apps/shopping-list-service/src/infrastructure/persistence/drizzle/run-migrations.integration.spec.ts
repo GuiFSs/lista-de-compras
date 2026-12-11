@@ -155,4 +155,30 @@ describe('runMigrations (Postgres real)', () => {
     expect(await appliedMigrationCount()).toBe(2);
     expect(await tableExists(PENDING_TABLE)).toBe(true);
   });
+
+  // Banco legado (produção): 0000 e 0001 já existem sem __drizzle_migrations.
+  it('faz baseline em banco legado sem __drizzle_migrations e não falha', async () => {
+    const sql0 = readFileSync(
+      join(MIGRATIONS_DIR, '0000_superb_red_shift.sql'),
+      'utf8',
+    ).replaceAll('--> statement-breakpoint', '');
+    const sql1 = readFileSync(
+      join(MIGRATIONS_DIR, '0001_youthful_texas_twister.sql'),
+      'utf8',
+    ).replaceAll('--> statement-breakpoint', '');
+    const client = new Client({ connectionString: urlForSchema });
+    await client.connect();
+    try {
+      await client.query(sql0);
+      await client.query(sql1);
+    } finally {
+      await client.end();
+    }
+
+    await expect(
+      runMigrations(urlForSchema, MIGRATIONS_DIR, { migrationsSchema: schema }),
+    ).resolves.toBeUndefined();
+
+    expect(await appliedMigrationCount()).toBe(2);
+  });
 });
