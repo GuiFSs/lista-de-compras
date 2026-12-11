@@ -153,4 +153,25 @@ describe('runMigrations (Postgres real)', () => {
     expect(await appliedMigrationCount()).toBe(2);
     expect(await columnExists('position')).toBe(true);
   });
+
+  // Banco legado (produção): tabelas da 0000 já existem sem __drizzle_migrations.
+  it('faz baseline da 0000 e aplica a 0001 em banco legado sem __drizzle_migrations', async () => {
+    const legacySql = readFileSync(
+      join(MIGRATIONS_DIR, '0000_milky_silver_fox.sql'),
+      'utf8',
+    ).replaceAll('--> statement-breakpoint', '');
+    const client = new Client({ connectionString: urlForSchema });
+    await client.connect();
+    try {
+      await client.query(legacySql);
+    } finally {
+      await client.end();
+    }
+    expect(await columnExists('position')).toBe(false);
+
+    await runMigrations(urlForSchema, MIGRATIONS_DIR, { migrationsSchema: schema });
+
+    expect(await columnExists('position')).toBe(true);
+    expect(await appliedMigrationCount()).toBe(2);
+  });
 });
